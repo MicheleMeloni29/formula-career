@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   DRIVING_STYLES,
   STYLE_PROFILES,
-  getCountryFlag,
   getNationalityOptions,
 } from "@/app/_lib/game/data";
 import { useGame } from "@/app/_lib/game/GameProvider";
@@ -13,12 +12,13 @@ import { ActionButton } from "./ActionButton";
 
 export function DriverCreationForm() {
   const { dispatch } = useGame();
-  const [nationalityOptions, setNationalityOptions] = useState([
-    { code: "IT", flag: getCountryFlag("IT"), name: "Italia" },
-  ]);
+  const [nationalityOptions, setNationalityOptions] = useState<
+    NationalityOption[]
+  >([]);
   const [name, setName] = useState("");
-  const [nationalityCode, setNationalityCode] = useState("IT");
+  const [nationalityCode, setNationalityCode] = useState("");
   const [nationalitySearch, setNationalitySearch] = useState("");
+  const [isNationalityOpen, setIsNationalityOpen] = useState(false);
   const [number, setNumber] = useState("27");
   const [style, setStyle] = useState<DrivingStyle>("Bilanciato");
   const parsedNumber = Number(number);
@@ -63,7 +63,7 @@ export function DriverCreationForm() {
   }, [name, parsedNumber, selectedNationality]);
 
   return (
-    <section className="border border-cyan-300/20 bg-slate-950/75 p-4 sm:p-5 lg:p-7">
+    <section className="min-w-0 border border-cyan-300/20 bg-slate-950/75 p-2 sm:p-4 lg:p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
@@ -99,9 +99,7 @@ export function DriverCreationForm() {
             type: "CREATE_DRIVER",
             payload: {
               name: name.trim(),
-              nationality: selectedNationality
-                ? `${selectedNationality.flag} ${selectedNationality.name}`
-                : nationalityCode,
+              nationality: selectedNationality?.name ?? nationalityCode,
               nationalityCode,
               number: parsedNumber,
               style,
@@ -135,17 +133,19 @@ export function DriverCreationForm() {
         <div className="grid min-w-0 gap-2 text-sm font-medium text-slate-300">
           <span>Nazionalita</span>
           <NationalityPicker
+            isOpen={isNationalityOpen}
             options={filteredNationalityOptions}
             search={nationalitySearch}
             selectedCode={nationalityCode}
-            selectedLabel={
-              selectedNationality
-                ? `${selectedNationality.flag} ${selectedNationality.name}`
-                : nationalityCode
-            }
+            selectedNationality={selectedNationality}
             totalOptions={nationalityOptions.length}
+            onOpenChange={setIsNationalityOpen}
             onSearchChange={setNationalitySearch}
-            onSelect={setNationalityCode}
+            onSelect={(code) => {
+              setNationalityCode(code);
+              setNationalitySearch("");
+              setIsNationalityOpen(false);
+            }}
           />
         </div>
 
@@ -178,83 +178,147 @@ export function DriverCreationForm() {
   );
 }
 
+type NationalityOption = {
+  code: string;
+  name: string;
+};
+
 type NationalityPickerProps = {
-  options: Array<{ code: string; flag: string; name: string }>;
+  isOpen: boolean;
+  options: NationalityOption[];
   search: string;
   selectedCode: string;
-  selectedLabel: string;
+  selectedNationality?: NationalityOption;
   totalOptions: number;
+  onOpenChange: (open: boolean) => void;
   onSearchChange: (value: string) => void;
   onSelect: (code: string) => void;
 };
 
 function NationalityPicker({
+  isOpen,
   options,
   search,
   selectedCode,
-  selectedLabel,
+  selectedNationality,
   totalOptions,
+  onOpenChange,
   onSearchChange,
   onSelect,
 }: NationalityPickerProps) {
   return (
-    <div className="grid gap-3">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-stretch">
-        <div className="border border-cyan-300/20 bg-cyan-300/10 px-3 py-2">
-          <p className="font-mono text-[0.65rem] uppercase tracking-[0.16em] text-cyan-300">
-            Selezionata
-          </p>
-          <p className="mt-1 text-sm font-semibold text-slate-50">
-            {selectedLabel}
-          </p>
-        </div>
+    <div
+      className="grid min-w-0 gap-3"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          onOpenChange(false);
+        }
+      }}
+    >
+      <button
+        aria-controls="nationality-options"
+        aria-expanded={isOpen}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 border px-3 py-2.5 text-left transition ${
+          isOpen
+            ? "border-cyan-300 bg-cyan-300/10"
+            : "border-cyan-300/25 bg-slate-950/80 hover:border-cyan-300/60"
+        }`}
+        onClick={() => onOpenChange(!isOpen)}
+        type="button"
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          {selectedNationality ? (
+            <FlagIcon
+              code={selectedNationality.code}
+              name={selectedNationality.name}
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="h-5 w-7 shrink-0 border border-dashed border-slate-500"
+            />
+          )}
+          <span
+            className={
+              selectedNationality
+                ? "truncate font-semibold text-slate-50"
+                : "text-slate-400"
+            }
+          >
+            {selectedNationality?.name ?? "Seleziona nazionalita"}
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className={`h-2.5 w-2.5 shrink-0 border-b-2 border-r-2 border-cyan-300 transition-transform ${
+            isOpen ? "-rotate-135" : "rotate-45"
+          }`}
+        />
+      </button>
 
+      {isOpen ? (
+        <div
+          className="grid gap-3 border border-cyan-300/20 bg-slate-950/95 p-2.5 sm:p-3"
+          id="nationality-options"
+        >
         <input
           aria-label="Cerca nazionalita"
+          autoFocus
           className="input-telemetry text-base"
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="Cerca nazionalita"
           value={search}
         />
-      </div>
 
-      <div className="max-h-[55vh] overflow-y-auto border border-white/10 bg-slate-950/70 p-2 sm:max-h-80">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {options.map((option) => {
-            const selected = option.code === selectedCode;
+          <div className="max-h-[55vh] overflow-y-auto border border-white/10 bg-slate-950/70 p-2 sm:max-h-80">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {options.map((option) => {
+                const selected = option.code === selectedCode;
 
-            return (
-              <button
-                aria-pressed={selected}
-                className={`flex min-h-12 min-w-0 items-center gap-2 border px-2.5 py-2 text-left text-xs leading-4 transition sm:text-sm ${
-                  selected
-                    ? "border-cyan-300 bg-cyan-300/15 text-cyan-50"
-                    : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-300/50 hover:bg-cyan-300/10"
-                }`}
-                key={option.code}
-                onClick={() => onSelect(option.code)}
-                type="button"
-              >
-                <span className="text-lg leading-none" aria-hidden="true">
-                  {option.flag}
-                </span>
-                <span className="min-w-0 break-words">{option.name}</span>
-              </button>
-            );
-          })}
-        </div>
+                return (
+                  <button
+                    aria-pressed={selected}
+                    className={`flex min-h-12 min-w-0 items-center gap-2.5 border px-2.5 py-2 text-left text-xs leading-4 transition sm:text-sm ${
+                      selected
+                        ? "border-cyan-300 bg-cyan-300/15 text-cyan-50"
+                        : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-300/50 hover:bg-cyan-300/10"
+                    }`}
+                    key={option.code}
+                    onClick={() => onSelect(option.code)}
+                    type="button"
+                  >
+                    <FlagIcon code={option.code} name={option.name} />
+                    <span className="min-w-0 break-words">{option.name}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-        {options.length === 0 ? (
-          <p className="p-4 text-sm text-slate-500">
-            Nessuna nazionalita trovata.
+            {options.length === 0 ? (
+              <p className="p-4 text-sm text-slate-500">
+                {totalOptions === 0
+                  ? "Caricamento nazionalita..."
+                  : "Nessuna nazionalita trovata."}
+              </p>
+            ) : null}
+          </div>
+
+          <p className="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-slate-500">
+            {options.length}/{totalOptions} nazionalita
           </p>
-        ) : null}
-      </div>
-
-      <p className="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-slate-500">
-        {options.length}/{totalOptions} nazionalita
-      </p>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function FlagIcon({ code, name }: { code: string; name: string }) {
+  return (
+    <span
+      aria-label={`Bandiera ${name}`}
+      className={`country-flag fi fi-${code.toLowerCase()}`}
+      role="img"
+    />
   );
 }
 

@@ -20,7 +20,7 @@ export function TelemetryPanel({
 }: TelemetryPanelProps) {
   return (
     <section
-      className={`min-w-0 overflow-hidden border bg-slate-950/70 p-3 shadow-[0_0_24px_rgba(34,211,238,0.08)] sm:p-4 ${toneClasses[tone]}`}
+      className={`min-w-0 overflow-hidden border bg-slate-950/70 p-2 shadow-[0_0_24px_rgba(34,211,238,0.08)] sm:p-3 ${toneClasses[tone]}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>

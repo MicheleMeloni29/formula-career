@@ -16,7 +16,18 @@ export type GamePhase =
 
 export type RaceHalf = "FIRST_HALF" | "SECOND_HALF";
 
+export type RaceIncident =
+  | "none"
+  | "incident"
+  | "mechanical"
+  | "penalty";
+
 export type TeamTier = "backmarker" | "midfield" | "front-runner";
+
+export type DriverRole =
+  | "Primo pilota"
+  | "Secondo pilota"
+  | "Terzo pilota";
 
 export type Team = {
   id: string;
@@ -30,6 +41,12 @@ export type Team = {
   affinityRegions: string[];
 };
 
+export type TeamOffer = {
+  id: string;
+  team: Team;
+  role: DriverRole;
+};
+
 export type Driver = {
   name: string;
   nationality: string;
@@ -38,12 +55,15 @@ export type Driver = {
   style: DrivingStyle;
   age: number;
   overall: number;
+  potential: number;
+  form: number;
 };
 
 export type Career = {
   season: number;
   category: Category;
   currentTeam: Team | null;
+  currentRole: DriverRole | null;
   races: number;
   wins: number;
   titles: number;
@@ -58,6 +78,7 @@ export type RaceResult = {
   points: number;
   score: number;
   dnf: boolean;
+  incident: RaceIncident;
   pole: boolean;
   note: string;
 };
@@ -81,6 +102,12 @@ export type EventOutcome = {
   performanceBonusRange?: [number, number];
   riskDelta?: number;
   riskDeltaRange?: [number, number];
+  mechanicalRiskDelta?: number;
+  mechanicalRiskDeltaRange?: [number, number];
+  penaltyRiskDelta?: number;
+  penaltyRiskDeltaRange?: [number, number];
+  trackFeelDelta?: number;
+  trackFeelDeltaRange?: [number, number];
   developmentBonusDelta?: number;
   developmentBonusDeltaRange?: [number, number];
 };
@@ -89,6 +116,7 @@ export type EventChoice = {
   id: string;
   label: string;
   description: string;
+  riskFree?: boolean;
   successChance: number;
   success: EventOutcome;
   failure: EventOutcome;
@@ -103,6 +131,7 @@ export type GameEvent = {
 
 export type ResolvedEvent = {
   choiceLabel: string;
+  riskFree?: boolean;
   succeeded: boolean;
   outcome: EventOutcome;
 };
@@ -110,6 +139,9 @@ export type ResolvedEvent = {
 export type SeasonModifiers = {
   performanceBonus: number;
   riskDelta: number;
+  mechanicalRiskDelta: number;
+  penaltyRiskDelta: number;
+  trackFeel: number;
   developmentBonusDelta: number;
 };
 
@@ -123,19 +155,28 @@ export type SeasonReport = {
   points: number;
   seasonWins: number;
   titleWon: boolean;
+  performanceRating: number;
   note: string;
 };
 
 export type CareerHistoryEntry = {
   season: number;
   age: number;
+  overallStart: number;
+  overallEnd: number;
+  races: number;
   category: Category;
   teamName: string;
+  role: DriverRole;
   position: number | null;
   wins: number;
   secondPlaces: number;
   thirdPlaces: number;
   polePositions: number;
+  incidents: number;
+  mechanicalFailures: number;
+  penalties: number;
+  performanceRating: number;
   status: "In corso" | "Finale";
 };
 
@@ -144,6 +185,7 @@ export type MarketOption = {
   label: string;
   category: Category;
   team: Team;
+  role: DriverRole;
   description: string;
   tone: "neutral" | "up" | "down";
 };
@@ -167,12 +209,12 @@ export type CreateDriverInput = Pick<
 >;
 
 export type GameAction =
+  | { type: "LOAD_GAME"; payload: GameState }
   | { type: "CREATE_DRIVER"; payload: CreateDriverInput }
-  | { type: "SELECT_TEAM"; payload: Team }
-  | { type: "RESOLVE_START_EVENT"; payload: EventChoice }
+  | { type: "SELECT_TEAM"; payload: TeamOffer }
+  | { type: "RESOLVE_START_EVENT"; payload: ResolvedEvent }
   | { type: "SIMULATE_FIRST_HALF" }
-  | { type: "RESOLVE_SUMMER_EVENT"; payload: EventChoice }
+  | { type: "RESOLVE_SUMMER_EVENT"; payload: ResolvedEvent }
   | { type: "SIMULATE_SECOND_HALF" }
   | { type: "CHOOSE_MARKET_OPTION"; payload: MarketOption }
-  | { type: "RETIRE" }
-  | { type: "RESET_GAME" };
+  | { type: "RETIRE" };

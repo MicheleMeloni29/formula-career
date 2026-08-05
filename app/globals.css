@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "flag-icons/css/flag-icons.min.css";
 
 :root {
   --background: #020617;
@@ -24,6 +25,25 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+.career-scrollbar {
+  scrollbar-color: rgb(34 211 238 / 35%) rgb(2 6 23 / 70%);
+  scrollbar-width: thin;
+}
+
+.career-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.career-scrollbar::-webkit-scrollbar-track {
+  background: rgb(2 6 23 / 70%);
+}
+
+.career-scrollbar::-webkit-scrollbar-thumb {
+  background: rgb(34 211 238 / 35%);
+  border: 1px solid rgb(2 6 23);
+}
+
 button,
 input,
 select {
@@ -46,6 +66,30 @@ button:disabled {
 ::selection {
   background: rgba(34, 211, 238, 0.35);
   color: #f8fafc;
+}
+
+.country-flag.fi {
+  display: inline-block;
+  width: 1.75rem;
+  height: 1.25rem;
+  flex: 0 0 1.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  background-size: cover;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  line-height: 1.25rem;
+}
+
+.topbar-flag.fi {
+  display: inline-block;
+  width: 1.25rem;
+  height: 0.875rem;
+  flex: 0 0 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 1px;
+  background-size: cover;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  line-height: 0.875rem;
 }
 
 .telemetry-grid {
