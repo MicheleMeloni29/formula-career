@@ -2,6 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import { GameProvider, useGame } from "@/app/_lib/game/GameProvider";
+import { getChampionshipFormat } from "@/app/_lib/game/data";
 import {
   buildRandomEvent,
   resolveEventChoice,
@@ -13,7 +14,6 @@ import { DriverCreationForm } from "./DriverCreationForm";
 import { EventChoiceCard } from "./EventChoiceCard";
 import { SeasonSummary } from "./SeasonSummary";
 import { TeamChoicePanel } from "./TeamChoicePanel";
-import { TelemetryPanel } from "./TelemetryPanel";
 import { TopBar } from "./TopBar";
 
 export function GameShell() {
@@ -28,6 +28,9 @@ function GameDashboard() {
   const { state, dispatch } = useGame();
   const { career, driver } = state;
   const currentTeam = career.currentTeam;
+  const championshipFormat = getChampionshipFormat(career.category);
+  const firstHalfRaceCount = Math.ceil(championshipFormat.racesPerSeason / 2);
+  const secondHalfRaceCount = Math.floor(championshipFormat.racesPerSeason / 2);
   const seasonStartEvent = useMemo(
     () =>
       buildRandomEvent(
@@ -61,38 +64,23 @@ function GameDashboard() {
 
         {state.phase === "INIZIO_STAGIONE" && currentTeam ? (
           <CareerPhase entries={state.careerHistory}>
-            <div className="grid min-w-0 gap-3">
-              <EventChoiceCard
-                event={seasonStartEvent}
-                onComplete={(event) =>
-                  dispatch({ type: "RESOLVE_START_EVENT", payload: event })
-                }
-                resolveChoice={(choice) =>
-                  resolveEventChoice(choice, driver?.overall ?? 50)
-                }
-              />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <TelemetryPanel
-                  caption={currentTeam.name}
-                  title="Ruolo attuale"
-                  value={career.currentRole ?? "--"}
-                />
-                <TelemetryPanel
-                  caption="Velocita auto contro margine di crescita"
-                  title="Car / Dev"
-                  tone="amber"
-                  value={`${currentTeam.carPerformance}/${currentTeam.developmentBonus}`}
-                />
-              </div>
-            </div>
+            <EventChoiceCard
+              event={seasonStartEvent}
+              onComplete={(event) =>
+                dispatch({ type: "RESOLVE_START_EVENT", payload: event })
+              }
+              resolveChoice={(choice) =>
+                resolveEventChoice(choice, driver?.overall ?? 50)
+              }
+            />
           </CareerPhase>
         ) : null}
 
         {state.phase === "SIM_PRIMA_META" ? (
           <CareerPhase entries={state.careerHistory}>
             <SimPanel
-              caption="Cinque gare con stile di guida applicato a ogni round."
-              cta="Simula prima meta"
+              caption={`${firstHalfRaceCount} gare con stile di guida applicato a ogni round.`}
+              cta={`Simula ${firstHalfRaceCount} gare`}
               onSimulate={() => dispatch({ type: "SIMULATE_FIRST_HALF" })}
               title="Prima meta stagione"
             />
@@ -116,8 +104,8 @@ function GameDashboard() {
         {state.phase === "SIM_SECONDA_META" ? (
           <CareerPhase entries={state.careerHistory}>
             <SimPanel
-              caption="La seconda meta chiude il campionato e apre il mercato."
-              cta="Simula seconda meta"
+              caption={`${secondHalfRaceCount} gare per chiudere il campionato e aprire il mercato.`}
+              cta={`Simula ${secondHalfRaceCount} gare`}
               onSimulate={() => dispatch({ type: "SIMULATE_SECOND_HALF" })}
               title="Seconda meta stagione"
             />

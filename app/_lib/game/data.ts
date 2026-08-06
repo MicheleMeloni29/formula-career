@@ -1,5 +1,6 @@
 import type {
   Category,
+  ChampionshipFormat,
   DriverRole,
   DrivingStyle,
   GameEvent,
@@ -7,6 +8,54 @@ import type {
 } from "./types";
 
 export const CATEGORIES: Category[] = ["F3", "F2", "F1"];
+
+export const CHAMPIONSHIP_FORMATS: Record<Category, ChampionshipFormat> = {
+  F3: {
+    racesPerSeason: 20,
+    driversPerTeam: 3,
+  },
+  F2: {
+    racesPerSeason: 28,
+    driversPerTeam: 2,
+  },
+  F1: {
+    racesPerSeason: 24,
+    driversPerTeam: 2,
+  },
+};
+
+export const TEAM_LOGO_PATHS: Record<string, string> = {
+  "AIX Racing": "/TeamLogo/AIX Racing.png",
+  Alpine: "/TeamLogo/Alpine.jpeg",
+  "ART Grand Prix": "/TeamLogo/Art GrandPrix.jpeg",
+  "Aston Martin": "/TeamLogo/Aston Martin.jpeg",
+  Audi: "/TeamLogo/Audi.jpeg",
+  Cadillac: "/TeamLogo/Cadillac.png",
+  "Campos Racing": "/TeamLogo/Campos Racing Logo .JPG",
+  "DAMS Lucas Oil": "/TeamLogo/Dams Lucas Oil.png",
+  Ferrari: "/TeamLogo/Ferrari.jpeg",
+  "Haas F1 Team": "/TeamLogo/Haas F1.jpeg",
+  "Hitech TGR": "/TeamLogo/HiTech.jpeg",
+  "Invicta Racing": "/TeamLogo/Invicta Racing.jpeg",
+  McLaren: "/TeamLogo/McLaren.jpeg",
+  Mercedes: "/TeamLogo/Mercedes.jpeg",
+  "MP Motorsport": "/TeamLogo/MP Motorsport.jpeg",
+  "PREMA Racing": "/TeamLogo/Prema Racing.jpeg",
+  "Racing Bulls": "/TeamLogo/Racing Bulls.png",
+  "Red Bull Racing": "/TeamLogo/RedBull Racing.jpeg",
+  "Rodin Motorsport": "/TeamLogo/Rodin Motorsport.jpeg",
+  Trident: "/TeamLogo/Trident.png",
+  "Van Amersfoort Racing": "/TeamLogo/Van Amersfoort Racing.jpeg",
+  Williams: "/TeamLogo/Williams Racing.jpeg",
+};
+
+export function getChampionshipFormat(category: Category) {
+  return CHAMPIONSHIP_FORMATS[category];
+}
+
+export function getTeamLogoPath(teamName: string) {
+  return TEAM_LOGO_PATHS[teamName] ?? null;
+}
 
 export const POINTS_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 

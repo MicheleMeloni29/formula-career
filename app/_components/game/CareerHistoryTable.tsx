@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { CareerHistoryEntry } from "@/app/_lib/game/types";
+import { TeamLogo } from "./TeamLogo";
 
 type CareerHistoryTableProps = {
   entries: CareerHistoryEntry[];
@@ -21,7 +22,13 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
     });
 
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [entries.length, latestEntry?.overallEnd, latestEntry?.races]);
+  }, [
+    entries.length,
+    latestEntry?.overallEnd,
+    latestEntry?.points,
+    latestEntry?.races,
+    latestEntry?.thirdPlaces,
+  ]);
 
   return (
     <section className="min-w-0 border border-cyan-300/20 bg-slate-950/75 py-2 sm:p-3">
@@ -39,7 +46,7 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
       >
         <table
           aria-label="Storico annuale della carriera"
-          className="w-full min-w-[520px] table-fixed border-collapse"
+          className="w-full min-w-[610px] table-fixed border-collapse"
         >
           <colgroup>
             <col className="w-9" />
@@ -47,6 +54,8 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
             <col className="w-16" />
             <col className="w-10" />
             <col className="w-10" />
+            <col className="w-12" />
+            <col className="w-8" />
             <col className="w-8" />
             <col className="w-8" />
             <col className="w-10" />
@@ -61,8 +70,10 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
               <th className="px-0.5 py-1.5">OVR</th>
               <th className="px-0.5 py-1.5">Gare</th>
               <th className="px-0.5 py-1.5">Pos.</th>
+              <th className="px-0.5 py-1.5 text-cyan-300">Pt</th>
               <th className="px-0.5 py-1.5 text-amber-300">1</th>
               <th className="px-0.5 py-1.5 text-slate-300">2</th>
+              <th className="px-0.5 py-1.5 text-orange-300">3</th>
               <th className="px-0.5 py-1.5">Pole</th>
               <th className="px-0.5 py-1.5">Crash</th>
               <th className="px-0.5 py-1.5">Guasti</th>
@@ -80,7 +91,11 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
                 >
                   <td className="px-0.5 py-1.5">{entry.age}</td>
                   <td className="px-0.5 py-1.5">
-                    <TeamIcon teamName={entry.teamName} />
+                    <TeamLogo
+                      className="mx-auto"
+                      size="sm"
+                      teamName={entry.teamName}
+                    />
                   </td>
                   <td
                     className={
@@ -105,11 +120,20 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
                   >
                     {entry.position ? `P${entry.position}` : "--"}
                   </td>
+                  <td
+                    className="px-0.5 py-1.5 font-bold text-cyan-200"
+                    title="Punti stagionali"
+                  >
+                    {entry.points}
+                  </td>
                   <td className="px-0.5 py-1.5 font-bold text-amber-300">
                     {entry.wins}
                   </td>
                   <td className="px-0.5 py-1.5 font-bold text-slate-200">
                     {entry.secondPlaces}
+                  </td>
+                  <td className="px-0.5 py-1.5 font-bold text-orange-200">
+                    {entry.thirdPlaces}
                   </td>
                   <td className="px-0.5 py-1.5">{entry.polePositions}</td>
                   <td className="px-0.5 py-1.5 text-rose-200">
@@ -127,7 +151,7 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
               <tr>
                 <td
                   className="py-4 text-center text-xs text-slate-500"
-                  colSpan={11}
+                  colSpan={13}
                 >
                   Lo storico iniziera dopo la firma del primo contratto.
                 </td>
@@ -144,42 +168,4 @@ function formatOverall(entry: CareerHistoryEntry) {
   return entry.overallStart === entry.overallEnd
     ? String(entry.overallStart)
     : `${entry.overallStart}>${entry.overallEnd}`;
-}
-
-const teamBadgeTones = [
-  "border-cyan-300/50 bg-cyan-300/10 text-cyan-100",
-  "border-lime-300/50 bg-lime-300/10 text-lime-100",
-  "border-amber-300/50 bg-amber-300/10 text-amber-100",
-  "border-rose-300/50 bg-rose-300/10 text-rose-100",
-] as const;
-
-function TeamIcon({ teamName }: { teamName: string }) {
-  const words = teamName
-    .replace(/\b(racing|motorsport|formula|team)\b/gi, "")
-    .trim()
-    .split(/\s+/);
-  const initials = (
-    words.length === 1
-      ? words[0].slice(0, 3)
-      : words
-          .slice(0, 3)
-          .map((word) => word[0])
-          .join("")
-  ).toUpperCase();
-  const toneIndex =
-    [...teamName].reduce(
-      (total, character) => total + character.charCodeAt(0),
-      0,
-    ) % teamBadgeTones.length;
-
-  return (
-    <span
-      aria-label={`Team ${teamName}`}
-      className={`mx-auto inline-flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[0.48rem] font-bold ${teamBadgeTones[toneIndex]}`}
-      role="img"
-      title={teamName}
-    >
-      {initials || teamName.slice(0, 2).toUpperCase()}
-    </span>
-  );
 }

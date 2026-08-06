@@ -41,6 +41,11 @@ export type Team = {
   affinityRegions: string[];
 };
 
+export type ChampionshipFormat = {
+  racesPerSeason: number;
+  driversPerTeam: number;
+};
+
 export type TeamOffer = {
   id: string;
   team: Team;
@@ -165,6 +170,7 @@ export type CareerHistoryEntry = {
   overallStart: number;
   overallEnd: number;
   races: number;
+  points: number;
   category: Category;
   teamName: string;
   role: DriverRole;

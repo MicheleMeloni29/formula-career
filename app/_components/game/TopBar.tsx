@@ -47,6 +47,14 @@ export function TopBar() {
                 role="img"
                 title={driver.nationality}
               />
+              {career.currentRole ? (
+                <span
+                  className="max-w-32 shrink-0 truncate border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 font-mono text-[0.5rem] font-bold uppercase leading-4 text-amber-200 sm:max-w-40 sm:px-2 sm:text-[0.58rem]"
+                  title={career.currentRole}
+                >
+                  {career.currentRole}
+                </span>
+              ) : null}
             </div>
           ) : (
             <span className="mt-1 truncate text-base font-semibold leading-6 text-slate-50 sm:text-lg sm:leading-7">

@@ -11,6 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  getChampionshipFormat,
+  POINTS_TABLE,
+  TEAMS,
+} from "./data";
+import {
   applyEventOutcomeToDriver,
   applyEventOutcomeToModifiers,
   buildMarketOptions,
@@ -123,7 +128,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       SAVE_KEY,
       JSON.stringify({ version: SAVE_VERSION, state }),
     );
-  }, [state.phase, state.driver, state.career, state.careerHistory.length, state.seasonModifiers, state.raceResults, state.standings, state.lastEvent, state.seasonReport, state.marketOptions]);
+  }, [state]);
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }
@@ -306,7 +311,7 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         driver: season.updatedDriver,
         career: {
           ...state.career,
-          races: state.career.races + 10,
+          races: state.career.races + raceResults.length,
           wins: state.career.wins + season.winsToAdd,
           titles: state.career.titles + season.titlesToAdd,
           declineStreak: season.newDeclineStreak,
@@ -424,6 +429,7 @@ function createCareerHistoryEntry({
     overallStart: overall,
     overallEnd: overall,
     races: 0,
+    points: 0,
     category: team.category,
     teamName: team.name,
     role,
@@ -462,26 +468,53 @@ function updateCurrentCareerHistoryEntry({
       return entry;
     }
 
+    const raceStats = summarizeRaceResults(raceResults);
+
     return {
       ...entry,
       overallEnd: overallEnd ?? entry.overallEnd,
-      races: raceResults.length,
+      races: raceStats.races,
+      points: raceStats.points,
       position: getPlayerStandingPosition(standings),
-      wins: raceResults.filter((race) => race.position === 1).length,
-      secondPlaces: raceResults.filter((race) => race.position === 2).length,
-      thirdPlaces: raceResults.filter((race) => race.position === 3).length,
-      polePositions: raceResults.filter((race) => race.pole).length,
-      incidents: raceResults.filter((race) => race.incident === "incident")
-        .length,
-      mechanicalFailures: raceResults.filter(
-        (race) => race.incident === "mechanical",
-      ).length,
-      penalties: raceResults.filter((race) => race.incident === "penalty")
-        .length,
+      wins: raceStats.wins,
+      secondPlaces: raceStats.secondPlaces,
+      thirdPlaces: raceStats.thirdPlaces,
+      polePositions: raceStats.polePositions,
+      incidents: raceStats.incidents,
+      mechanicalFailures: raceStats.mechanicalFailures,
+      penalties: raceStats.penalties,
       performanceRating: performanceRating ?? entry.performanceRating,
       status,
     };
   });
+}
+
+function summarizeRaceResults(raceResults: RaceResult[]) {
+  return raceResults.reduce(
+    (summary, race) => ({
+      races: summary.races + 1,
+      points: summary.points + race.points,
+      wins: summary.wins + (race.position === 1 ? 1 : 0),
+      secondPlaces: summary.secondPlaces + (race.position === 2 ? 1 : 0),
+      thirdPlaces: summary.thirdPlaces + (race.position === 3 ? 1 : 0),
+      polePositions: summary.polePositions + (race.pole ? 1 : 0),
+      incidents: summary.incidents + (race.incident === "incident" ? 1 : 0),
+      mechanicalFailures:
+        summary.mechanicalFailures + (race.incident === "mechanical" ? 1 : 0),
+      penalties: summary.penalties + (race.incident === "penalty" ? 1 : 0),
+    }),
+    {
+      races: 0,
+      points: 0,
+      wins: 0,
+      secondPlaces: 0,
+      thirdPlaces: 0,
+      polePositions: 0,
+      incidents: 0,
+      mechanicalFailures: 0,
+      penalties: 0,
+    },
+  );
 }
 
 function updateCurrentCareerHistoryOverall(
@@ -504,6 +537,8 @@ function normalizeSavedState(state: GameState): GameState {
   const savedDriver = state.driver as
     | (Driver & { potential?: number; form?: number })
     | null;
+  const currentSeasonStats =
+    state.raceResults.length > 0 ? summarizeRaceResults(state.raceResults) : null;
 
   return {
     ...state,
@@ -520,6 +555,7 @@ function normalizeSavedState(state: GameState): GameState {
       : null,
     career: {
       ...state.career,
+      currentTeam: normalizeSavedTeam(state.career.currentTeam),
       currentRole: state.career.currentRole
         ? normalizeDriverRole(state.career.currentRole, state.career.category)
         : null,
@@ -530,6 +566,7 @@ function normalizeSavedState(state: GameState): GameState {
         overallStart?: number;
         overallEnd?: number;
         races?: number;
+        points?: number;
       };
       const fallbackOverall = savedDriver
         ? Math.max(
@@ -541,6 +578,13 @@ function normalizeSavedState(state: GameState): GameState {
             ),
           )
         : 50;
+      const normalizedRaces = Number.isFinite(savedEntry.races)
+        ? Math.max(0, savedEntry.races)
+        : savedEntry.status === "Finale"
+          ? getChampionshipFormat(savedEntry.category).racesPerSeason
+          : savedEntry.position
+            ? getChampionshipFormat(savedEntry.category).racesPerSeason / 2
+            : 0;
 
       return {
         ...savedEntry,
@@ -550,13 +594,12 @@ function normalizeSavedState(state: GameState): GameState {
         overallEnd: Number.isFinite(savedEntry.overallEnd)
           ? savedEntry.overallEnd
           : fallbackOverall,
-        races: Number.isFinite(savedEntry.races)
-          ? savedEntry.races
-          : savedEntry.status === "Finale"
-            ? 10
-            : savedEntry.position
-              ? 5
-              : 0,
+        races: normalizedRaces,
+        points: currentSeasonStats && savedEntry.season === state.career.season
+          ? currentSeasonStats.points
+          : Number.isFinite(savedEntry.points)
+          ? savedEntry.points
+          : estimateLegacyPoints(savedEntry, normalizedRaces),
         role: normalizeDriverRole(savedEntry.role, savedEntry.category),
         performanceRating: Number.isFinite(savedEntry.performanceRating)
           ? Math.max(-3, Math.min(3, savedEntry.performanceRating ?? 0))
@@ -565,9 +608,22 @@ function normalizeSavedState(state: GameState): GameState {
     }),
     marketOptions: state.marketOptions.map((option) => ({
       ...option,
+      team: normalizeSavedTeam(option.team) ?? option.team,
       role: normalizeDriverRole(option.role, option.category),
     })),
   };
+}
+
+function normalizeSavedTeam(team: Team | null): Team | null {
+  if (!team) {
+    return null;
+  }
+
+  const currentTeam =
+    TEAMS[team.category].find((candidate) => candidate.id === team.id) ??
+    TEAMS[team.category].find((candidate) => candidate.name === team.name);
+
+  return currentTeam ? { ...currentTeam } : team;
 }
 
 function estimateLegacyPerformanceRating(position: number | null) {
@@ -576,6 +632,26 @@ function estimateLegacyPerformanceRating(position: number | null) {
   }
 
   return Math.max(-2.5, Math.min(2.5, (6 - position) * 0.4));
+}
+
+function estimateLegacyPoints(
+  entry: CareerHistoryEntry,
+  races: number,
+) {
+  if (!Number.isFinite(races) || races <= 0) {
+    return 0;
+  }
+
+  const podiumPoints =
+    entry.wins * (POINTS_TABLE[0] ?? 0) +
+    entry.secondPlaces * (POINTS_TABLE[1] ?? 0) +
+    entry.thirdPlaces * (POINTS_TABLE[2] ?? 0);
+  const averageRacePoints = entry.position
+    ? (POINTS_TABLE[entry.position - 1] ?? 0)
+    : 0;
+  const estimatedPoints = Math.max(podiumPoints, averageRacePoints * races);
+
+  return Math.round(Math.min(estimatedPoints, races * (POINTS_TABLE[0] ?? 25)));
 }
 
 function normalizeDriverRole(role: unknown, category: Category): DriverRole {

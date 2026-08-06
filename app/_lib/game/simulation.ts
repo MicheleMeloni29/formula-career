@@ -1,5 +1,6 @@
 import {
   CATEGORIES,
+  CHAMPIONSHIP_FORMATS,
   getCountryRegion,
   GAME_EVENTS,
   POINTS_TABLE,
@@ -25,8 +26,6 @@ import type {
   Team,
   TeamOffer,
 } from "./types";
-
-const RACES_PER_HALF = 5;
 
 type RaceCompetitor = {
   id: string;
@@ -247,14 +246,15 @@ export function simulateHalfSeason(params: {
 }): { raceResults: RaceResult[]; standings: StandingEntry[] } {
   const { driver, team, category, half, role, previousStandings, modifiers } =
     params;
-  const raceOffset = half === "FIRST_HALF" ? 0 : RACES_PER_HALF;
+  const raceOffset = getRaceOffset(category, half);
+  const raceCount = getRaceCountForHalf(category, half);
   const standings = new Map<string, StandingEntry>();
 
   previousStandings.forEach((entry) => standings.set(entry.id, { ...entry }));
 
   const raceResults: RaceResult[] = [];
 
-  for (let raceIndex = 1; raceIndex <= RACES_PER_HALF; raceIndex += 1) {
+  for (let raceIndex = 1; raceIndex <= raceCount; raceIndex += 1) {
     const raceNumber = raceOffset + raceIndex;
     const competitors = buildCompetitors({
       driver,
@@ -738,10 +738,8 @@ function buildCompetitors(params: {
       incident,
       isPlayer: true,
     },
-    ...RIVAL_NAMES[category].map((name, index) => {
-      const rivalTeam = TEAMS[category][index % TEAMS[category].length];
-      const rivalBase =
-        category === "F1" ? 74 + index * 1.2 : category === "F2" ? 62 + index : 52 + index;
+    ...buildRivalGrid(category, team, role).map(({ team: rivalTeam, slotIndex }, index) => {
+      const rivalBase = getRivalBase(category, rivalTeam, slotIndex);
       const dnf = Math.random() < 0.04 + (index % 4) * 0.01;
       const rivalIncident: RaceIncident = dnf
         ? Math.random() < 0.55
@@ -750,8 +748,8 @@ function buildCompetitors(params: {
         : "none";
 
       return {
-        id: `${category}-${index}`,
-        driverName: name,
+        id: `${category}-${rivalTeam.id}-${slotIndex}`,
+        driverName: getRivalName(category, index),
         teamName: rivalTeam.name,
         score: dnf
           ? -100
@@ -769,6 +767,112 @@ function buildCompetitors(params: {
       };
     }),
   ];
+}
+
+function getRaceCountForHalf(category: Category, half: RaceHalf) {
+  const races = CHAMPIONSHIP_FORMATS[category].racesPerSeason;
+
+  return half === "FIRST_HALF" ? Math.ceil(races / 2) : Math.floor(races / 2);
+}
+
+function getRaceOffset(category: Category, half: RaceHalf) {
+  return half === "FIRST_HALF"
+    ? 0
+    : getRaceCountForHalf(category, "FIRST_HALF");
+}
+
+function buildRivalGrid(
+  category: Category,
+  playerTeam: Team,
+  playerRole: DriverRole,
+) {
+  const { driversPerTeam } = CHAMPIONSHIP_FORMATS[category];
+  const playerSlotIndex = getRoleSlotIndex(playerRole);
+
+  return TEAMS[category].flatMap((team) =>
+    Array.from({ length: driversPerTeam }, (_, slotIndex) => ({
+      team,
+      slotIndex,
+    })).filter(
+      (entry) =>
+        entry.team.id !== playerTeam.id || entry.slotIndex !== playerSlotIndex,
+    ),
+  );
+}
+
+function getRoleSlotIndex(role: DriverRole) {
+  if (role === "Primo pilota") {
+    return 0;
+  }
+
+  if (role === "Secondo pilota") {
+    return 1;
+  }
+
+  return 2;
+}
+
+function getRivalBase(category: Category, team: Team, slotIndex: number) {
+  const categoryBase: Record<Category, number> = {
+    F3: 53,
+    F2: 66,
+    F1: 81,
+  };
+  const tierBonus: Record<Team["tier"], number> = {
+    "front-runner": 3,
+    midfield: 0,
+    backmarker: -2,
+  };
+  const slotBonus = [2, 0, -2][slotIndex] ?? -2;
+
+  return categoryBase[category] + tierBonus[team.tier] + slotBonus;
+}
+
+const fallbackRivalFirstNames = [
+  "Alex",
+  "Nico",
+  "Mateo",
+  "Theo",
+  "Daniel",
+  "Gabriel",
+  "Oliver",
+  "Leon",
+  "Roman",
+  "Victor",
+  "Enzo",
+  "Yuto",
+] as const;
+
+const fallbackRivalLastNames = [
+  "Moreau",
+  "Keller",
+  "Silva",
+  "Novak",
+  "Costa",
+  "Rossi",
+  "Brooks",
+  "Sato",
+  "Vega",
+  "Hart",
+  "Schuster",
+  "Ramos",
+] as const;
+
+function getRivalName(category: Category, index: number) {
+  const configuredName = RIVAL_NAMES[category][index];
+
+  if (configuredName) {
+    return configuredName;
+  }
+
+  const firstName = fallbackRivalFirstNames[index % fallbackRivalFirstNames.length];
+  const lastName =
+    fallbackRivalLastNames[
+      Math.floor(index / fallbackRivalFirstNames.length) %
+        fallbackRivalLastNames.length
+    ];
+
+  return `${firstName} ${lastName}`;
 }
 
 function createStandingEntry(
