@@ -136,9 +136,6 @@ export function EventChoiceCard({
 
   return (
     <section className="min-w-0 border border-cyan-300/20 bg-slate-950/75 p-2 sm:p-3 lg:p-4">
-      <p className="font-mono text-[0.65rem] font-bold uppercase tracking-[0.18em] text-cyan-300">
-        Evento RNG
-      </p>
       <h2 className="mt-1.5 text-xl font-semibold text-slate-50 sm:text-2xl">
         {event.title}
       </h2>

@@ -217,4 +217,5 @@ export type GameAction =
   | { type: "RESOLVE_SUMMER_EVENT"; payload: ResolvedEvent }
   | { type: "SIMULATE_SECOND_HALF" }
   | { type: "CHOOSE_MARKET_OPTION"; payload: MarketOption }
-  | { type: "RETIRE" };
+  | { type: "RETIRE" }
+  | { type: "RESET_GAME" };

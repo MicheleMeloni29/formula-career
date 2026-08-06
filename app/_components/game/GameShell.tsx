@@ -177,9 +177,6 @@ function SimPanel({
 }) {
   return (
     <section className="min-w-0 border border-cyan-300/20 bg-slate-950/75 p-2 sm:p-4 md:p-5">
-      <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
-        Sim engine
-      </p>
       <h2 className="mt-2 text-2xl font-semibold text-slate-50">{title}</h2>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
         {caption}

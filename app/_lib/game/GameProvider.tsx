@@ -109,11 +109,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const isResetState =
+      state.phase === "CREAZIONE" &&
+      state.driver === null &&
+      state.careerHistory.length === 0;
+
+    if (isResetState) {
+      window.localStorage.removeItem(SAVE_KEY);
+      return;
+    }
+
     window.localStorage.setItem(
       SAVE_KEY,
       JSON.stringify({ version: SAVE_VERSION, state }),
     );
-  }, [state]);
+  }, [state.phase, state.driver, state.career, state.careerHistory.length, state.seasonModifiers, state.raceResults, state.standings, state.lastEvent, state.seasonReport, state.marketOptions]);
 
   return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 }
@@ -329,6 +339,9 @@ function gameReducer(state: GameState, action: GameAction): GameState {
           retired: true,
         },
       };
+
+    case "RESET_GAME":
+      return initialState;
 
     default:
       return state;

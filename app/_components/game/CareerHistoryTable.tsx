@@ -27,16 +27,10 @@ export function CareerHistoryTable({ entries }: CareerHistoryTableProps) {
     <section className="min-w-0 border border-cyan-300/20 bg-slate-950/75 py-2 sm:p-3">
       <div className="flex items-end justify-between gap-3 px-2 sm:px-0">
         <div>
-          <p className="font-mono text-[0.6rem] font-bold uppercase tracking-[0.16em] text-cyan-300">
-            Career log
-          </p>
           <h2 className="mt-1 text-lg font-semibold text-slate-50 sm:text-xl">
             Storico carriera
           </h2>
         </div>
-        <p className="hidden font-mono text-[0.55rem] uppercase tracking-[0.1em] text-slate-500 sm:block">
-          Una riga per stagione
-        </p>
       </div>
 
       <div

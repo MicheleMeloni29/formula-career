@@ -12,22 +12,32 @@ const statTones: Record<StatTone, string> = {
 };
 
 export function TopBar() {
-  const { state } = useGame();
+  const { state, dispatch } = useGame();
   const { driver, career } = state;
 
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-cyan-300/15 bg-slate-950/95 px-3 py-2 backdrop-blur sm:px-5 lg:px-8">
       <div className="mx-auto grid w-full max-w-[90rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[0.52rem] font-bold uppercase tracking-[0.16em] text-cyan-400 sm:text-[0.58rem] sm:tracking-[0.2em]">
+          <h1
+            className="min-w-0 truncate text-xs font-semibold uppercase leading-5 tracking-[0.16em] text-cyan-400 sm:text-sm sm:tracking-[0.2em] cursor-pointer transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+            onClick={() => dispatch({ type: 'RESET_GAME' })}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                dispatch({ type: 'RESET_GAME' });
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
             Lewis Max Kimi
-          </p>
-
+          </h1>
           {driver ? (
             <div className="mt-1 flex min-w-0 items-center gap-1.5">
-              <h1 className="min-w-0 truncate text-sm font-semibold leading-5 text-slate-50 sm:text-base">
+              <span className="min-w-0 truncate text-base font-semibold leading-6 text-slate-50 sm:text-lg sm:leading-7">
                 {driver.name}
-              </h1>
+              </span>
               <span className="shrink-0 font-mono text-[0.62rem] font-bold text-cyan-300 sm:text-xs">
                 #{driver.number}
               </span>
@@ -39,9 +49,9 @@ export function TopBar() {
               />
             </div>
           ) : (
-            <h1 className="mt-1 truncate text-sm font-semibold leading-5 text-slate-50 sm:text-base">
+            <span className="mt-1 truncate text-base font-semibold leading-6 text-slate-50 sm:text-lg sm:leading-7">
               Driver Academy
-            </h1>
+            </span>
           )}
         </div>
 
