@@ -1,14 +1,13 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { GameProvider, useGame } from "@/app/_lib/game/GameProvider";
 import { getChampionshipFormat } from "@/app/_lib/game/data";
 import {
   buildRandomEvent,
   resolveEventChoice,
 } from "@/app/_lib/game/simulation";
-import type { CareerHistoryEntry } from "@/app/_lib/game/types";
-import { ActionButton } from "./ActionButton";
+import type { CareerHistoryEntry, GameState } from "@/app/_lib/game/types";
 import { CareerHistoryTable } from "./CareerHistoryTable";
 import { DriverCreationForm } from "./DriverCreationForm";
 import { EventChoiceCard } from "./EventChoiceCard";
@@ -28,9 +27,6 @@ function GameDashboard() {
   const { state, dispatch } = useGame();
   const { career, driver } = state;
   const currentTeam = career.currentTeam;
-  const championshipFormat = getChampionshipFormat(career.category);
-  const firstHalfRaceCount = Math.ceil(championshipFormat.racesPerSeason / 2);
-  const secondHalfRaceCount = Math.floor(championshipFormat.racesPerSeason / 2);
   const seasonStartEvent = useMemo(
     () =>
       buildRandomEvent(
@@ -45,25 +41,46 @@ function GameDashboard() {
     [career.season],
   );
 
+  useEffect(() => {
+    if (
+      state.phase !== "SIM_PRIMA_META" &&
+      state.phase !== "SIM_SECONDA_META"
+    ) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      dispatch({ type: "SIMULATE_RACE_STEP" });
+    }, 110);
+
+    return () => window.clearInterval(interval);
+  }, [state.phase, dispatch]);
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 telemetry-grid">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-950 text-slate-100 telemetry-grid">
       <TopBar />
-      <main className="mx-auto w-full min-w-0 max-w-[90rem] px-0 pb-10 pt-20 sm:px-3 lg:px-6 2xl:px-0">
-        {state.phase === "CREAZIONE" ? <DriverCreationForm /> : null}
+      <main className="mx-auto flex w-full flex-1 min-w-0 max-w-[90rem] flex-col gap-3 px-2 pb-3 pt-16 sm:px-4 lg:px-6">
+        {/* Metà Superiore: Storico Carriera sempre presente (50% altezza schermo) */}
+        <div className="h-[calc(48vh-2rem)] min-h-[170px] w-full shrink-0">
+          <CareerHistoryTable entries={state.careerHistory} />
+        </div>
 
-        {state.phase === "INIZIO_STAGIONE" && !currentTeam ? (
-          <TeamChoicePanel
-            category={career.category}
-            driverOverall={driver?.overall ?? 50}
-            nationalityCode={driver?.nationalityCode ?? "IT"}
-            onChoose={(offer) =>
-              dispatch({ type: "SELECT_TEAM", payload: offer })
-            }
-          />
-        ) : null}
+        {/* Metà Inferiore: Scelte e Fasi di gioco (50% altezza schermo) */}
+        <div className="career-scrollbar h-[calc(52vh-2rem)] min-h-[220px] w-full flex-1 overflow-y-auto pr-1">
+          {state.phase === "CREAZIONE" ? <DriverCreationForm /> : null}
 
-        {state.phase === "INIZIO_STAGIONE" && currentTeam ? (
-          <CareerPhase entries={state.careerHistory}>
+          {state.phase === "INIZIO_STAGIONE" && !currentTeam ? (
+            <TeamChoicePanel
+              category={career.category}
+              driverOverall={driver?.overall ?? 50}
+              nationalityCode={driver?.nationalityCode ?? "IT"}
+              onChoose={(offer) =>
+                dispatch({ type: "SELECT_TEAM", payload: offer })
+              }
+            />
+          ) : null}
+
+          {state.phase === "INIZIO_STAGIONE" && currentTeam ? (
             <EventChoiceCard
               event={seasonStartEvent}
               onComplete={(event) =>
@@ -73,22 +90,13 @@ function GameDashboard() {
                 resolveEventChoice(choice, driver?.overall ?? 50)
               }
             />
-          </CareerPhase>
-        ) : null}
+          ) : null}
 
-        {state.phase === "SIM_PRIMA_META" ? (
-          <CareerPhase entries={state.careerHistory}>
-            <SimPanel
-              caption={`${firstHalfRaceCount} gare con stile di guida applicato a ogni round.`}
-              cta={`Simula ${firstHalfRaceCount} gare`}
-              onSimulate={() => dispatch({ type: "SIMULATE_FIRST_HALF" })}
-              title="Prima meta stagione"
-            />
-          </CareerPhase>
-        ) : null}
+          {state.phase === "SIM_PRIMA_META" || state.phase === "SIM_SECONDA_META" ? (
+            <ActiveSimulationPanel state={state} />
+          ) : null}
 
-        {state.phase === "SCELTA_PAUSA_ESTIVA" ? (
-          <CareerPhase entries={state.careerHistory}>
+          {state.phase === "SCELTA_PAUSA_ESTIVA" ? (
             <EventChoiceCard
               event={summerBreakEvent}
               onComplete={(event) =>
@@ -98,22 +106,9 @@ function GameDashboard() {
                 resolveEventChoice(choice, driver?.overall ?? 50)
               }
             />
-          </CareerPhase>
-        ) : null}
+          ) : null}
 
-        {state.phase === "SIM_SECONDA_META" ? (
-          <CareerPhase entries={state.careerHistory}>
-            <SimPanel
-              caption={`${secondHalfRaceCount} gare per chiudere il campionato e aprire il mercato.`}
-              cta={`Simula ${secondHalfRaceCount} gare`}
-              onSimulate={() => dispatch({ type: "SIMULATE_SECOND_HALF" })}
-              title="Seconda meta stagione"
-            />
-          </CareerPhase>
-        ) : null}
-
-        {state.phase === "FINE_STAGIONE" ? (
-          <CareerPhase entries={state.careerHistory}>
+          {state.phase === "FINE_STAGIONE" ? (
             <SeasonSummary
               onMarketChoice={(option) =>
                 dispatch({ type: "CHOOSE_MARKET_OPTION", payload: option })
@@ -121,57 +116,65 @@ function GameDashboard() {
               onRetire={() => dispatch({ type: "RETIRE" })}
               state={state}
             />
-          </CareerPhase>
-        ) : null}
-
-        {driver ? (
-          <footer className="mt-8 border-t border-white/10 px-2 pt-4 text-xs text-slate-500 sm:px-0">
-            <p>
-              {driver.nationality} - stile {driver.style} - RNG attivo su eventi
-              e risultati gara.
-            </p>
-          </footer>
-        ) : null}
+          ) : null}
+        </div>
       </main>
     </div>
   );
 }
 
-function CareerPhase({
-  children,
-  entries,
-}: {
-  children: ReactNode;
-  entries: CareerHistoryEntry[];
-}) {
-  return (
-    <div className="grid min-w-0 gap-3">
-      <CareerHistoryTable entries={entries} />
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
+function ActiveSimulationPanel({ state }: { state: GameState }) {
+  const format = getChampionshipFormat(state.career.category);
+  const totalRaces = format.racesPerSeason;
+  const currentRaceCount = state.raceResults.length;
+  const latestRace = state.raceResults.at(-1);
 
-function SimPanel({
-  caption,
-  cta,
-  onSimulate,
-  title,
-}: {
-  caption: string;
-  cta: string;
-  onSimulate: () => void;
-  title: string;
-}) {
   return (
-    <section className="min-w-0 border border-cyan-300/20 bg-slate-950/75 p-2 sm:p-4 md:p-5">
-      <h2 className="mt-2 text-2xl font-semibold text-slate-50">{title}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-        {caption}
-      </p>
-      <ActionButton className="mt-6 w-full sm:w-auto" onClick={onSimulate}>
-        {cta}
-      </ActionButton>
+    <section className="min-w-0 border border-cyan-400/40 bg-slate-950/85 p-3 sm:p-4 shadow-[0_0_25px_rgba(34,211,238,0.12)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-500/20 pb-3">
+        <div className="flex items-center gap-3">
+          <span className="relative flex h-3 w-3">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75"></span>
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-cyan-500"></span>
+          </span>
+          <h2 className="font-mono text-sm font-semibold uppercase tracking-wider text-cyan-300 sm:text-base">
+            {state.phase === "SIM_PRIMA_META"
+              ? "Simulazione In Corso (1ª Metà)"
+              : "Simulazione In Corso (2ª Metà)"}
+          </h2>
+        </div>
+        <div className="font-mono text-xs font-bold text-slate-200 bg-cyan-950/60 border border-cyan-500/30 px-2.5 py-1 rounded">
+          Gara {currentRaceCount} / {totalRaces}
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="font-mono text-xs text-slate-300">
+          {latestRace ? (
+            <span>
+              <span className="text-cyan-400 font-semibold">
+                GP {latestRace.race}:
+              </span>{" "}
+              P{latestRace.position} ({latestRace.points} pt){" "}
+              {latestRace.note ? (
+                <span className="text-slate-400 font-normal">
+                  — {latestRace.note}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <span className="text-slate-400 italic">
+              Avvio telemetria di gara in corso...
+            </span>
+          )}
+        </p>
+        <div className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-slate-900 border border-cyan-500/30">
+          <div
+            className="h-full bg-gradient-to-r from-cyan-500 via-teal-400 to-lime-400 transition-all duration-200 ease-out"
+            style={{ width: `${(currentRaceCount / totalRaces) * 100}%` }}
+          />
+        </div>
+      </div>
     </section>
   );
 }

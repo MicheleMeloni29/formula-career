@@ -22,6 +22,7 @@ import {
   buildSeasonReport,
   createDriverDevelopmentProfile,
   simulateHalfSeason,
+  simulateSingleRace,
 } from "./simulation";
 import type {
   Category,
@@ -331,6 +332,150 @@ function gameReducer(state: GameState, action: GameAction): GameState {
         marketOptions,
         lastEvent: null,
       };
+    }
+
+    case "SIMULATE_RACE_STEP": {
+      if (
+        !state.driver ||
+        !state.career.currentTeam ||
+        !state.career.currentRole
+      ) {
+        return state;
+      }
+
+      const format = getChampionshipFormat(state.career.category);
+      const firstHalfCount = Math.ceil(format.racesPerSeason / 2);
+      const totalRaces = format.racesPerSeason;
+      const currentRaceNumber = state.raceResults.length + 1;
+
+      if (state.phase === "SIM_PRIMA_META") {
+        if (currentRaceNumber > firstHalfCount) {
+          return {
+            ...state,
+            phase: "SCELTA_PAUSA_ESTIVA",
+          };
+        }
+
+        const simulation = simulateSingleRace({
+          driver: state.driver,
+          team: state.career.currentTeam,
+          category: state.career.category,
+          half: "FIRST_HALF",
+          role: state.career.currentRole,
+          previousStandings: state.standings,
+          modifiers: state.seasonModifiers,
+          raceNumber: currentRaceNumber,
+        });
+
+        const combineRaceResults = [
+          ...state.raceResults,
+          simulation.raceResult,
+        ];
+        const isFirstHalfDone = combineRaceResults.length >= firstHalfCount;
+
+        return {
+          ...state,
+          phase: isFirstHalfDone ? "SCELTA_PAUSA_ESTIVA" : "SIM_PRIMA_META",
+          raceResults: combineRaceResults,
+          standings: simulation.standings,
+          careerHistory: updateCurrentCareerHistoryEntry({
+            history: state.careerHistory,
+            raceResults: combineRaceResults,
+            season: state.career.season,
+            standings: simulation.standings,
+            status: "In corso",
+          }),
+          lastEvent: isFirstHalfDone ? null : state.lastEvent,
+        };
+      }
+
+      if (state.phase === "SIM_SECONDA_META") {
+        if (currentRaceNumber > totalRaces) {
+          return state;
+        }
+
+        const simulation = simulateSingleRace({
+          driver: state.driver,
+          team: state.career.currentTeam,
+          category: state.career.category,
+          half: "SECOND_HALF",
+          role: state.career.currentRole,
+          previousStandings: state.standings,
+          modifiers: state.seasonModifiers,
+          raceNumber: currentRaceNumber,
+        });
+
+        const combineRaceResults = [
+          ...state.raceResults,
+          simulation.raceResult,
+        ];
+        const isSecondHalfDone = combineRaceResults.length >= totalRaces;
+
+        if (isSecondHalfDone) {
+          const season = buildSeasonReport({
+            driver: state.driver,
+            team: state.career.currentTeam,
+            role: state.career.currentRole,
+            standings: simulation.standings,
+            raceResults: combineRaceResults,
+            modifiers: state.seasonModifiers,
+            previousDeclineStreak: state.career.declineStreak,
+            previousPerformanceRatings: state.careerHistory
+              .filter((entry) => entry.status === "Finale")
+              .slice(-3)
+              .map((entry) => entry.performanceRating),
+          });
+          const marketOptions = buildMarketOptions({
+            currentTeam: state.career.currentTeam,
+            category: state.career.category,
+            position: season.report.position,
+            driverOverall: season.updatedDriver.overall,
+          });
+
+          return {
+            ...state,
+            phase: "FINE_STAGIONE",
+            driver: season.updatedDriver,
+            career: {
+              ...state.career,
+              races: state.career.races + combineRaceResults.length,
+              wins: state.career.wins + season.winsToAdd,
+              titles: state.career.titles + season.titlesToAdd,
+              declineStreak: season.newDeclineStreak,
+            },
+            raceResults: combineRaceResults,
+            standings: simulation.standings,
+            careerHistory: updateCurrentCareerHistoryEntry({
+              history: state.careerHistory,
+              raceResults: combineRaceResults,
+              season: state.career.season,
+              standings: simulation.standings,
+              status: "Finale",
+              performanceRating: season.report.performanceRating,
+              overallEnd: season.updatedDriver.overall,
+            }),
+            seasonReport: season.report,
+            marketOptions,
+            lastEvent: null,
+          };
+        }
+
+        return {
+          ...state,
+          phase: "SIM_SECONDA_META",
+          raceResults: combineRaceResults,
+          standings: simulation.standings,
+          careerHistory: updateCurrentCareerHistoryEntry({
+            history: state.careerHistory,
+            raceResults: combineRaceResults,
+            season: state.career.season,
+            standings: simulation.standings,
+            status: "In corso",
+          }),
+        };
+      }
+
+      return state;
     }
 
     case "CHOOSE_MARKET_OPTION":

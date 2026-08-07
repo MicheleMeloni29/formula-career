@@ -222,6 +222,7 @@ export type GameAction =
   | { type: "SIMULATE_FIRST_HALF" }
   | { type: "RESOLVE_SUMMER_EVENT"; payload: ResolvedEvent }
   | { type: "SIMULATE_SECOND_HALF" }
+  | { type: "SIMULATE_RACE_STEP" }
   | { type: "CHOOSE_MARKET_OPTION"; payload: MarketOption }
   | { type: "RETIRE" }
   | { type: "RESET_GAME" };

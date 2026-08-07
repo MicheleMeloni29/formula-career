@@ -309,6 +309,81 @@ export function simulateHalfSeason(params: {
   };
 }
 
+export function simulateSingleRace(params: {
+  driver: Driver;
+  team: Team;
+  category: Category;
+  half: RaceHalf;
+  role: DriverRole;
+  previousStandings: StandingEntry[];
+  modifiers: SeasonModifiers;
+  raceNumber: number;
+}): { raceResult: RaceResult; standings: StandingEntry[] } {
+  const { driver, team, category, half, role, previousStandings, modifiers, raceNumber } =
+    params;
+  const standings = new Map<string, StandingEntry>();
+
+  previousStandings.forEach((entry) => standings.set(entry.id, { ...entry }));
+
+  const competitors = buildCompetitors({
+    driver,
+    team,
+    category,
+    modifiers,
+    raceNumber,
+    role,
+  });
+  const poleId = competitors.reduce((best, competitor) =>
+    competitor.qualifyingScore > best.qualifyingScore ? competitor : best,
+  ).id;
+  const raceOrder = competitors.sort((a, b) => b.score - a.score);
+
+  let playerResult: RaceResult | null = null;
+
+  raceOrder.forEach((competitor, index) => {
+    const position = competitor.dnf ? raceOrder.length : index + 1;
+    const points = competitor.dnf ? 0 : POINTS_TABLE[position - 1] ?? 0;
+    const current =
+      standings.get(competitor.id) ??
+      createStandingEntry(
+        competitor.id,
+        competitor.driverName,
+        competitor.teamName,
+        competitor.isPlayer,
+      );
+
+    standings.set(competitor.id, {
+      ...current,
+      points: current.points + points,
+      wins: current.wins + (position === 1 ? 1 : 0),
+      bestPosition: Math.min(current.bestPosition, position),
+    });
+
+    if (competitor.isPlayer) {
+      playerResult = {
+        race: raceNumber,
+        half,
+        position,
+        points,
+        score: Math.round(competitor.score),
+        dnf: competitor.dnf,
+        incident: competitor.incident,
+        pole: competitor.id === poleId,
+        note: getRaceNote(
+          competitor.incident,
+          competitor.id === poleId,
+          position,
+        ),
+      };
+    }
+  });
+
+  return {
+    raceResult: playerResult!,
+    standings: sortStandings([...standings.values()]),
+  };
+}
+
 export function buildSeasonReport(params: {
   driver: Driver;
   team: Team;
